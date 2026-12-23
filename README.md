@@ -1,32 +1,30 @@
-# Stable Priority Queue
+# Stable priority queue
 
-A stable min-priority queue with unique task keys, priority replacement, cancellation and bounded stale-entry storage.
+A worker has queued a low-priority index rebuild, but a failed sync now makes the rebuild urgent. Rather than adding a duplicate task, update its existing priority. `StableQueue` supports replacement and cancellation by task key, with FIFO order for equal priorities.
 
-## Use
+## Example
 
-Python 3.10+; no external dependencies. From this directory:
+Python 3.10+, standard library:
 
 ```python
 from stable_queue import StableQueue
-
-queue = StableQueue()
-queue.put("index", 10)
-queue.put("fetch", 2)
-queue.put("index", 1)
-assert queue.pop() == ("index", 1)
-assert queue.pop() == ("fetch", 2)
+q = StableQueue()
+q.put("index", 10)
+q.put("fetch", 2)
+q.put("obsolete", 0)
+q.put("index", 1)
+q.cancel("obsolete")
+print(q.pop(), q.pop())
 ```
 
-## Tests
+```text
+('index', 1.0) ('fetch', 2.0)
+```
+
+Lower numeric priorities run first. Replacing a task resets its tie order. Tasks must be hashable and priorities finite. The heap invalidates old entries lazily and rebuilds periodically to bound stale storage. Most heap operations are O(log n); stale-entry cleanup and compaction can add work. Not thread-safe or persistent.
 
 ```sh
 python -m unittest -v
 ```
-
-## Design and limitations
-
-Lower numbers pop first. Equal priorities preserve insertion order; updating an existing task places its replacement later among ties. Heap entries are invalidated lazily, with periodic rebuilding to cap stale storage. Insert and pop typically take O(log n); occasional rebuilding and removal of stale entries increase individual operation latency. Hashable tasks only; not thread-safe or persistent.
-
-## License
 
 MIT.
